@@ -52,6 +52,7 @@ class Style {
     // ==========================================================
     // 📐 Bootstrap: Layout & Flexbox
     // ==========================================================
+    static row() { return 'row'; }
     static dFlex() { return 'd-flex'; }
     static dInlineFlex() { return 'd-inline-flex'; }
     static dBlock() { return 'd-block'; }
@@ -200,6 +201,7 @@ class StyleBuilder {
     roundedPill() { return this.add('rounded-pill'); }
     border(side = '') { return this.add(side ? 'border-' + side : 'border'); }
     border0() { return this.add('border-0'); }
+    row() { return this.add('row'); }
     dFlex() { return this.add('d-flex'); }
     flexColumn() { return this.add('flex-column'); }
     justifyBetween() { return this.add('justify-content-between'); }
