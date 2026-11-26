@@ -2,99 +2,89 @@
 
 require_once __DIR__ . '/../../kore/Env.php';
 require_once __DIR__ . '/../../kore/Model.php';
+require_once __DIR__ . '/../../kore/TenantContext.php';
 
 // Carrega arquivo .env na raiz da API
 Env::load(__DIR__ . '/../../.env');
+TenantContext::reset();
 
-$driver = strtolower(Env::get('DB_DRIVER', 'sqlite'));
-$tenantMode = strtolower(Env::get('TENANT_MODE', 'standalone'));
+$driver = strtolower((string) Env::get('DB_DRIVER', 'sqlite'));
+$driver = $driver === 'sqlite' ? 'sqlite' : 'mysql';
+$tenantMode = TenantContext::mode();
 
-if ($driver === 'sqlite')
-{
-    $sqliteDir = __DIR__ . '/../database';
-    if (!is_dir($sqliteDir)) {
-        mkdir($sqliteDir, 0777, true);
+$resolveDefaultSqlitePath = static function (): string {
+    $configuredPath = (string) Env::get('DB_DATABASE', 'database/database.sqlite');
+    if (
+        str_starts_with($configuredPath, '/') ||
+        str_starts_with($configuredPath, '\\') ||
+        (strlen($configuredPath) > 2 && $configuredPath[1] === ':') ||
+        $configuredPath === ':memory:'
+    ) {
+        return $configuredPath;
     }
+    $cleanPath = ltrim(preg_replace('#^app/#', '', $configuredPath), '/\\');
+    return dirname(__DIR__) . DIRECTORY_SEPARATOR . str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $cleanPath);
+};
 
-    $configuredPath = Env::get('DB_DATABASE', 'database/database.sqlite');
-    if (str_starts_with($configuredPath, '/') || str_starts_with($configuredPath, '\\') || (strlen($configuredPath) > 2 && $configuredPath[1] === ':')) {
-        $dbFile = $configuredPath;
+$resolveDefaultMysqlDb = static function (): string {
+    return (string) (Env::get('DB_NAME') ?: Env::get('DB_DATABASE_MYSQL', 'kore_app'));
+};
+
+$slug = ($tenantMode === 'subdomain') ? TenantContext::resolveRequestedSlug() : null;
+
+if ($tenantMode === 'subdomain' && $slug !== null) {
+    $dbTarget = TenantContext::buildDbName($slug, $driver);
+    TenantContext::setTenant($slug, $dbTarget, $driver);
+} else {
+    $dbTarget = ($driver === 'sqlite') ? $resolveDefaultSqlitePath() : $resolveDefaultMysqlDb();
+    if ($tenantMode === 'subdomain') {
+        TenantContext::setTenant('default', $dbTarget, $driver);
     } else {
-        $cleanPath = ltrim(preg_replace('#^app/#', '', $configuredPath), '/\\');
-        $dbFile = dirname(__DIR__) . '/' . $cleanPath;
-    }
-
-
-    $dbDir = dirname($dbFile);
-    if (!is_dir($dbDir)) {
-        mkdir($dbDir, 0777, true);
-    }
-
-    if (!file_exists($dbFile) && !str_starts_with($dbFile, ':memory:')) {
-        touch($dbFile);
-    }
-
-    $GLOBALS['active_tenant_db'] = $dbFile;
-
-    try
-    {
-        Model::init_db($dbFile, '', '', '', 'utf8mb4', 'sqlite');
-    }
-
-    catch (Exception $e)
-    {
-        if (php_sapi_name() !== 'cli')
-        {
-            http_response_code(500);
-            header('Content-Type: application/json; charset=utf-8');
-            echo json_encode(['error' => "Falha na conexão com SQLite ($dbFile): " . $e->getMessage()]);
-            exit;
-        }
+        TenantContext::setStandalone($dbTarget, $driver);
     }
 }
-else
-{
-    // Driver MySQL
-    $host = Env::get('DB_HOST', 'localhost');
-    $port = (int) Env::get('DB_PORT', 3306);
-    $user = Env::get('DB_USER', 'root');
-    $pass = Env::get('DB_PASS', '');
-    $dbName = Env::get('DB_NAME', 'kore_app');
 
-    // Suporte a Multi-tenancy por subdomínio ou Standalone
-    if ($tenantMode === 'subdomain')
-    {
-        $hostName = $_SERVER['HTTP_HOST'] ?? 'localhost';
-        $parts = explode('.', strtolower(explode(':', $hostName)[0]));
-        
-        // Se houver subdominio (ex: cliente1.meusistema.com ou cliente1-api.meusistema.com)
-        if (count($parts) >= 3)
-        {
-            $sub = str_replace('-api', '', $parts[0]);
-            if ($sub !== 'www')
-            {
-                $prefix = Env::get('DB_PREFIX', '');
-                $suffix = Env::get('DB_SUFFIX', '_kore');
-                $dbName = $prefix . $sub . $suffix;
-            }
-        }
+$GLOBALS['active_tenant'] = TenantContext::id();
+$GLOBALS['active_tenant_db'] = TenantContext::dbName();
+
+if ($driver === 'sqlite') {
+    $dbDir = dirname($dbTarget);
+    if (!is_dir($dbDir)) {
+        mkdir($dbDir, 0775, true);
+    }
+    if (!file_exists($dbTarget) && !str_starts_with($dbTarget, ':memory:')) {
+        touch($dbTarget);
     }
 
-    $GLOBALS['active_tenant_db'] = $dbName;
-
-    // Inicializa conexão PDO MySQL
-    try
-    {
-        Model::init_db($host, $dbName, $user, $pass, 'utf8mb4', 'mysql');
-    }
-    catch (Exception $e)
-    {
-        if (php_sapi_name() !== 'cli')
-        {
+    try {
+        Model::init_db($dbTarget, '', '', '', 'utf8mb4', 'sqlite');
+    } catch (Exception $e) {
+        if (php_sapi_name() !== 'cli') {
             http_response_code(500);
             header('Content-Type: application/json; charset=utf-8');
-            echo json_encode(['error' => "Falha na conexão com banco de dados MySQL ($dbName): " . $e->getMessage()]);
+            echo json_encode(['error' => "Falha na conexão com SQLite ($dbTarget): " . $e->getMessage()], JSON_UNESCAPED_UNICODE);
             exit;
+        }
+        throw $e;
+    }
+} else {
+    $host = (string) Env::get('DB_HOST', 'localhost');
+    $port = (int) Env::get('DB_PORT', 3306);
+    $user = (string) Env::get('DB_USER', 'root');
+    $pass = (string) Env::get('DB_PASS', '');
+
+    try {
+        $hostWithPort = ($port && $port !== 3306) ? "$host;port=$port" : $host;
+        Model::init_db($hostWithPort, $dbTarget, $user, $pass, 'utf8mb4', 'mysql');
+    } catch (Exception $e) {
+        if (php_sapi_name() !== 'cli') {
+            http_response_code(500);
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['error' => "Falha na conexão com banco de dados MySQL ($dbTarget): " . $e->getMessage()], JSON_UNESCAPED_UNICODE);
+            exit;
+        } else {
+            fwrite(STDERR, "Erro na conexão MySQL ($dbTarget): " . $e->getMessage() . PHP_EOL);
+            throw $e;
         }
     }
 }

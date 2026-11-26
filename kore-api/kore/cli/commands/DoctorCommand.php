@@ -26,7 +26,11 @@ class DoctorCommand extends Command
             }
         }
 
-        // 3. Conexao com Banco de Dados
+        // 3. Conexao com Banco de Dados e Multi-Tenancy
+        $tenantMode = class_exists('TenantContext') ? TenantContext::mode() : 'standalone';
+        $activeTenant = class_exists('TenantContext') ? TenantContext::id() : ($GLOBALS['active_tenant'] ?? 'default');
+        $this->info("  [INFO] TENANT_MODE: $tenantMode | Tenant ativo: $activeTenant");
+
         try {
             if (class_exists('Model') && Model::getPdo()) {
                 $db = $GLOBALS['active_tenant_db'] ?? 'desconhecido';

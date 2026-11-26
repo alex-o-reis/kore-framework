@@ -35,6 +35,9 @@ class Model {
         if (token) {
             defaultHeaders['Authorization'] = 'Bearer ' + token;
         }
+        if (typeof window !== 'undefined' && window.KoreEnv && window.KoreEnv.TENANT_OVERRIDE) {
+            defaultHeaders['X-Tenant-Id'] = window.KoreEnv.TENANT_OVERRIDE;
+        }
 
         let ajaxOptions = {
             url: url,

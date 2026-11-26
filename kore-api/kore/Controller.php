@@ -12,10 +12,11 @@ class Controller
     public function __construct()
     {
         // CORS Headers nativos para permitir comunicação segura entre domínios/portas diferentes
-        $origin = $_SERVER['HTTP_ORIGIN'] ?? '*';
+        $origin = class_exists('TenantContext') ? TenantContext::resolveCorsOrigin() : ($_SERVER['HTTP_ORIGIN'] ?? '*');
         header("Access-Control-Allow-Origin: $origin");
         header("Access-Control-Allow-Methods: GET, POST, PUT, DELETE, PATCH, OPTIONS");
-        header("Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With, Accept, Origin");
+        header("Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With, X-Tenant-Id, Accept, Origin");
+        header("Access-Control-Expose-Headers: Content-Disposition, X-Tenant-Id");
         header("Access-Control-Allow-Credentials: true");
         header('Content-Type: application/json; charset=utf-8');
 

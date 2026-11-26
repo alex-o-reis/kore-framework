@@ -30,11 +30,13 @@ class Model
         }
 
         $dsn = "mysql:host=$host_or_path;dbname=$db;charset=$charset";
+        $defaultPersistent = (strtolower((string) getenv('TENANT_MODE')) === 'subdomain') ? 'false' : 'true';
+        $persistent = strtolower((string) (getenv('DB_PERSISTENT') !== false ? getenv('DB_PERSISTENT') : $defaultPersistent)) === 'true';
         $options = [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             PDO::ATTR_EMULATE_PREPARES => false,
-            PDO::ATTR_PERSISTENT => true,
+            PDO::ATTR_PERSISTENT => $persistent,
         ];
         try
         {
@@ -54,6 +56,11 @@ class Model
     public static function getPdo(): ?PDO
     {
         return self::$pdo;
+    }
+
+    public static function resetConnection(): void
+    {
+        self::$pdo = null;
     }
 
 

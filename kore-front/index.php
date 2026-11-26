@@ -47,8 +47,23 @@ $version = 'v=' . KORE_VERSION;
     <script src="kore/js/template.js?<?=$version?>"></script>
     <script src="kore/js/router.js?<?=$version?>"></script>
 
-    <!-- Configuração do Usuário (app/config.js) -->
+    <!-- Configuração do Usuário (app/config.js) e Ambiente Multi-Tenant -->
     <script src="app/config.js?<?=$version?>"></script>
+    <script>
+        window.KoreEnv = <?=json_encode([
+            'API_URL' => KORE_API_URL,
+            'TENANT_MODE' => TENANT_MODE,
+            'TENANT_NAME' => TENANT_NAME,
+            'IS_TENANT_SUBDOMAIN' => IS_TENANT_SUBDOMAIN,
+            'TENANT_OVERRIDE' => TENANT_OVERRIDE,
+            'IS_LOCAL' => IS_LOCAL,
+        ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)?>;
+        if (typeof KoreConfig !== 'undefined') {
+            KoreConfig.API_URL = window.KoreEnv.API_URL;
+            KoreConfig.TENANT = window.KoreEnv.TENANT_NAME;
+            KoreConfig.TENANT_MODE = window.KoreEnv.TENANT_MODE;
+        }
+    </script>
 
     <!-- Auto-inclusão de arquivos da aplicação do usuário (app/) -->
     <?php

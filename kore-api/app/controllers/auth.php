@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/../../kore/Controller.php';
 require_once __DIR__ . '/../../kore/Model.php';
+require_once __DIR__ . '/../../kore/TenantContext.php';
 
 class Auth extends Controller
 {
@@ -26,6 +27,7 @@ class Auth extends Controller
                 return $this->json([
                     'message' => 'Login realizado com sucesso',
                     'token' => $token,
+                    'tenant' => TenantContext::id(),
                     'user' => $user
                 ]);
             }
@@ -48,7 +50,10 @@ class Auth extends Controller
             $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
             if ($user) {
-                return $this->json(['user' => $user]);
+                return $this->json([
+                    'user' => $user,
+                    'tenant' => TenantContext::id()
+                ]);
             }
         } catch (Exception $e) {}
 
