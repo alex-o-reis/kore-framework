@@ -44,6 +44,7 @@ Full-stack modular framework: PHP REST backend (`kore-api`) + SPA MVC frontend (
 - `kore make:migration <Name>`: Create a new migration.
 - `kore make:controller <Name>`: Create a controller scaffold.
 - `kore serve [port]`: Start the built-in API server.
+- `kore update [--dry-run] [--ref=<ver|branch>] [--only=api|front] [--force]`: Safely update framework core with `releases.json` security validation.
 
 ## Frontend (`kore-front`)
 - Hash-routed SPA; views extend `View` and render HTML exclusively via `UI.*`.
@@ -83,3 +84,13 @@ UI.button(
 - **Multi-Repo**:
   - Standalone `kore-api`: Native CORS and Preflight `OPTIONS` handling in `Controller.php`.
   - Standalone `kore-front`: Pure static SPA consuming `API_URL` from `app/config.js`; deployable to static CDNs (Vercel, Netlify, Cloudflare Pages, S3).
+
+## Safe Framework Updates & Versioning
+- Kore uses SemVer (`Kore::VERSION`, tags `vX.Y.Z`) and `releases.json` on `main` at `https://github.com/alex-o-reis/kore-framework` (`latest`, `releases`, and `blocked_versions` for vulnerable releases).
+- **Mandatory update workflow**:
+  1. Ensure clean `git status` (or create a backup/branch) before updating.
+  2. Run `kore update --dry-run` first to inspect file diffs and advisories without modifying disk.
+  3. Apply with `kore update` (resolves safest `latest` from `releases.json`) or `kore update --ref=vX.Y.Z`. NEVER pass `--allow-insecure` to bypass `blocked_versions`.
+  4. **Fallback for legacy projects without `kore update` or standalone `kore-front`**: check `releases.json` on `main` to confirm the target version is not in `blocked_versions`, download the official GitHub release, and replace ONLY `kore-api/kore/`, `kore-front/kore/`, `kore-api/kore.php`, `kore`, `kore.bat`, and `skills/kore-framework/` (or only `kore/` for standalone frontend). NEVER overwrite `app/`, `.env`, `app/database/`, or `templates/`.
+  5. Manually review any new keys reported in `.env.example` and structural upstream changes in `kore-api/index.php`.
+  6. Validate with `git diff --stat`, `kore doctor`, and functional app checks.

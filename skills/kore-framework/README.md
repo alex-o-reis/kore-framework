@@ -53,6 +53,7 @@ O **Kore Framework (Kodey Kore Framework - KKF)** é um framework full-stack mod
 - `kore make:migration <Nome>`: Cria nova migração.
 - `kore make:controller <Nome>`: Cria scaffold de controller.
 - `kore serve [porta]`: Inicia servidor embutido da API.
+- `kore update [--dry-run] [--ref=<versao|branch>] [--only=api|front] [--force]`: Atualiza o núcleo do framework de forma segura com verificação de versões bloqueadas via `releases.json`.
 
 ---
 
@@ -100,3 +101,24 @@ UI.button(
 - **Multi-Repo**:
   - `kore-api` como repositório isolado: CORS e Preflight `OPTIONS` habilitados nativamente em `Controller.php`.
   - `kore-front` como repositório isolado: SPA estática pura, consome `API_URL` configurada em `app/config.js` e pode ser hospedada em CDNs estáticas (Vercel, Netlify, Cloudflare Pages, S3).
+
+---
+
+## 5. Versionamento Inteligente e Atualização Segura do Framework
+
+O Kore Framework utiliza versionamento semântico (`Kore::VERSION` + tags Git `vX.Y.Z`) combinado ao manifesto oficial **`releases.json`** na branch `main` de `https://github.com/alex-o-reis/kore-framework`.
+- O arquivo `releases.json` publica a versão `latest`, o histórico de `releases` (com `min_php`) e a lista **`blocked_versions`**, onde versões com falhas graves de segurança são bloqueadas para impedir que projetos ou IAs atualizem para releases vulneráveis.
+
+### Protocolo Obrigatório para Atualizar Projetos Consumidores
+1. **Pré-requisito de segurança**: garanta um working tree Git limpo (`git status`) ou crie um branch/backup antes de atualizar.
+2. **Simulação prévia (`--dry-run`)**: execute `kore update --dry-run` primeiro para revisar o plano de arquivos adicionados/atualizados/removidos e eventuais avisos de `.env.example` / `index.php` sem modificar o disco.
+3. **Aplicação padrão**: execute `kore update` (atualiza automaticamente para a `latest` segura do `releases.json`) ou `kore update --ref=vX.Y.Z`.
+   - **Regra crítica de segurança**: **NUNCA** utilize `--allow-insecure` para ignorar bloqueios de `blocked_versions`. Se uma versão estiver bloqueada, atualize apenas para a versão corrigida (`fixed_in`) ou para `latest` segura.
+4. **Fallback (projetos antigos sem `kore update` ou `kore-front` Multi-Repo isolado)**:
+   - Consulte `releases.json` na branch `main` de `https://github.com/alex-o-reis/kore-framework` para confirmar que a versão alvo **não** consta em `blocked_versions`.
+   - Baixe o pacote oficial da tag/branch segura no GitHub e substitua **exclusivamente** os arquivos do núcleo:
+     - Monorepo / API: `kore-api/kore/`, `kore-front/kore/`, `kore-api/kore.php`, `kore`, `kore.bat` e `skills/kore-framework/`.
+     - Frontend Multi-Repo isolado: apenas `kore/`.
+   - **NUNCA** sobrescreva `app/`, `.env`, `app/database/` ou customizações em `templates/`.
+5. **Revisão manual pós-atualização**: confira novas variáveis anunciadas em `.env.example` e eventuais alterações estruturais em `kore-api/index.php`.
+6. **Validação final**: execute `git diff --stat`, `kore doctor` (que também valida `Kore::VERSION` contra `releases.json`) e teste os fluxos principais da aplicação.

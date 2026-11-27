@@ -8,6 +8,10 @@ A equipe do **Kore Framework** e a **Kodey Sistemas** levam a segurança do soft
 | ------- | ------------------ |
 | 1.x     | :white_check_mark: |
 
+## Bloqueio de Versões Vulneráveis (`releases.json`)
+
+O Kore Framework mantém o manifesto `releases.json` na raiz da branch `main` com o histórico de releases e a lista `blocked_versions`. Caso alguma versão apresente falha grave de segurança, ela é marcada como bloqueada para que os comandos `kore update` e `kore doctor` impeçam atualizações inseguras e alertem projetos afetados imediatamente.
+
 ## Reportando uma Vulnerabilidade
 
 Se você descobrir uma vulnerabilidade de segurança no Kore Framework, **não abra uma Issue pública**. Em vez disso, siga o procedimento de divulgação responsável:

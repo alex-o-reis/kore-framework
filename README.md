@@ -144,6 +144,10 @@ kore make:migration CreateOrdersTable
 
 # Gerar/atualizar Models e Traits a partir das tabelas do banco
 kore make:models
+
+# Simular e aplicar atualização segura do núcleo do framework
+kore update --dry-run
+kore update
 ```
 
 

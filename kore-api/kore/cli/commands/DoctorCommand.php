@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/../../VersionRegistry.php';
+
 class DoctorCommand extends Command
 {
     protected string $description = "Verifica os requisitos e a saude do ambiente de desenvolvimento";
@@ -50,11 +52,49 @@ class DoctorCommand extends Command
             'kore-front/kore' => __DIR__ . '/../../../../kore-front/kore'
         ];
 
-        foreach ($paths as $name => $path) {
-            if (is_dir($path)) {
+        foreach ($paths as $name => $path)
+        {
+            if (is_dir($path))
+            {
                 $this->info("  [OK] Diretorio: $name");
-            } else {
+            }
+            else
+            {
                 $this->warn("  [AVISO] Diretorio ausente: $name");
+            }
+        }
+
+        // 5. Verificacao de Versao e Seguranca (releases.json)
+        $manifest = VersionRegistry::fetchManifest(null, 5);
+        if ($manifest === null)
+        {
+            $this->warn("  [AVISO] Nao foi possivel consultar releases.json online (verificacao de versao ignorada).");
+        }
+        else
+        {
+            $blocked = VersionRegistry::findBlockedEntry($manifest, Kore::VERSION);
+            if ($blocked !== null)
+            {
+                $this->error("  [ERRO] ALERTA DE SEGURANCA: A versao instalada (" . Kore::VERSION . ") esta BLOQUEADA!");
+                $this->error("         Motivo: " . $blocked['reason']);
+                if ($blocked['fixed_in'] !== '')
+                {
+                    $this->error("         Versao corrigida: v" . $blocked['fixed_in'] . " — Execute: kore update");
+                }
+            }
+            else
+            {
+                $latestSafe = VersionRegistry::resolveLatestSafeRelease($manifest);
+                $latestVer = $latestSafe ? VersionRegistry::normalizeVersion((string) ($latestSafe['version'] ?? '')) : '';
+
+                if ($latestVer !== '' && version_compare($latestVer, Kore::VERSION, '>'))
+                {
+                    $this->warn("  [AVISO] Nova versao segura disponivel: v{$latestVer} (atual: v" . Kore::VERSION . "). Execute: kore update --dry-run");
+                }
+                else
+                {
+                    $this->info("  [OK] Versao do Kore Framework: v" . Kore::VERSION . " (atualizada e segura)");
+                }
             }
         }
 
