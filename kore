@@ -1,2 +1,2 @@
-#!/usr/bin/env sh  
-php ""/../kore-api/kore.php "$@" 
+#!/usr/bin/env sh
+php "$(dirname "$0")/kore-api/kore.php" "$@"

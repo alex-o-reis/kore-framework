@@ -5,7 +5,7 @@
  */
 class Kore
 {
-    public const VERSION = '1.1.0';
+    public const VERSION = '1.1.1';
     public const NAME = 'Kore Framework (Kodey Kore Framework - KKF)';
     public const AUTHOR = 'Alex Reis & Kodey Sistemas';
     public const HOMEPAGE = 'https://kodey.com.br';
